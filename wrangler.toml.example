@@ -1,8 +1,0 @@
-name = "smar-shoks-list"
-compatibility_date = "2024-11-01"
-pages_build_output_dir = "public"
-
-# Create with: npx wrangler kv namespace create SHOX  -> paste the id below
-[[kv_namespaces]]
-binding = "SHOX"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
