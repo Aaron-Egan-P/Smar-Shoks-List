@@ -7,7 +7,6 @@
     "binding": "ASSETS"
   },
   "kv_namespaces": [
-    // Storage & Databases -> KV -> shox -> copy the ID and paste it here
-    { "binding": "SHOX", "id": "PASTE_KV_NAMESPACE_ID_HERE" }
+    { "binding": "SHOX", "id": "90c04b76f084422f9c5f0a1752c30390" }
   ]
 }
