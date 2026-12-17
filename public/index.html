@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartShox Build Tracker</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--mut:#8b949e;--acc:#f78166;
+--g:#3fb950;--y:#d29922;--r:#f85149;--b:#58a6ff;--p:#bc8cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0d1117ee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);
+padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap}
+header h1 span{color:var(--acc)}
+#sync{font-size:12px;color:var(--mut)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h2 .grow{flex:1}
+button,.btn{background:#21262d;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+button:hover{border-color:var(--mut)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#111;font-weight:600}
+button.x{padding:2px 8px;color:var(--r)}
+input,select,textarea{background:#0d1117;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:14px;width:100%}
+textarea{resize:vertical;min-height:34px}
+.ro input,.ro select,.ro textarea{border-color:transparent;background:transparent;pointer-events:none;padding-left:0;-webkit-appearance:none;appearance:none}
+.ro .edit-only{display:none!important}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:#0d1117;border:1px solid var(--line);border-radius:10px;padding:10px}
+.kpi b{display:block;font-size:22px}
+.kpi small{color:var(--mut)}
+.bar{height:8px;background:#21262d;border-radius:4px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--g)}
+.stages{display:grid;gap:8px}
+.stage{display:grid;grid-template-columns:22px 1fr 140px;gap:8px;align-items:center}
+.stage .note{grid-column:2/4}
+.dot{width:14px;height:14px;border-radius:50%;background:#30363d;margin:auto}
+.s-done{background:var(--g)}.s-in-progress{background:var(--b)}.s-blocked{background:var(--r)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px}
+.card{background:#0d1117;border:1px solid var(--line);border-left:4px solid var(--mut);border-radius:10px;padding:10px;display:grid;gap:6px}
+.card .row{display:grid;grid-template-columns:90px 1fr;gap:6px;align-items:center}
+.card .row label{color:var(--mut);font-size:12px}
+.card .top{display:flex;gap:6px;align-items:center}
+.card .top input{font-weight:600}
+.pill{font-size:11px;padding:2px 8px;border-radius:99px;background:#21262d;white-space:nowrap}
+.o-ordered{border-left-color:var(--p)}.o-shipped{border-left-color:var(--b)}
+.o-at-post-office{border-left-color:var(--y)}.o-arrived{border-left-color:var(--g)}.o-issue{border-left-color:var(--r)}
+a{color:var(--b)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mut);font-weight:500;font-size:12px}
+td.chk{width:34px;text-align:center}
+td.chk input{width:18px;height:18px;pointer-events:auto!important}
+.ro td.chk input{pointer-events:none!important}
+tr.got td:not(.chk){color:var(--mut);text-decoration:line-through}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.filters button.on{border-color:var(--acc);color:var(--acc)}
+.log{max-height:260px;overflow:auto;font-size:13px}
+.log div{padding:4px 0;border-bottom:1px dashed var(--line)}
+.log time{color:var(--mut);margin-right:8px}
+.loc{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:640px){.stage{grid-template-columns:22px 1fr}.stage select{grid-column:2}.loc{grid-template-columns:1fr}
+ table .hide-sm{display:none}}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#21262d;border:1px solid var(--line);
+padding:8px 14px;border-radius:8px;display:none;z-index:9}
+</style>
+</head>
+<body class="ro">
+<header>
+  <h1>Smart<span>Shox</span> Build Tracker</h1>
+  <span id="sync">loading…</span>
+  <button id="lockBtn">🔒 Unlock to edit</button>
+</header>
+
+<main>
+  <section>
+    <h2>Overview</h2>
+    <div class="kpis">
+      <div class="kpi"><small>Days to deadline</small><b id="kDays">–</b><small id="kDate"></small></div>
+      <div class="kpi"><small>Project stages</small><b id="kStages">–</b><div class="bar"><i id="kStageBar"></i></div></div>
+      <div class="kpi"><small>Orders arrived</small><b id="kOrders">–</b><div class="bar"><i id="kOrderBar"></i></div></div>
+      <div class="kpi"><small>Parts in hand</small><b id="kParts">–</b><div class="bar"><i id="kPartBar"></i></div></div>
+      <div class="kpi"><small>Spend logged</small><b id="kSpend">–</b><small>A$ across orders</small></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Where the project is</h2>
+    <div class="loc">
+      <div><label class="pill">Current location of the hardware</label>
+        <input id="pLoc" placeholder="e.g. JLC Shenzhen / My bench / With Scott"></div>
+      <div><label class="pill">Deadline</label><input id="pDeadline" type="date"></div>
+    </div>
+    <div style="margin-top:8px"><label class="pill">Summary / next action</label>
+      <textarea id="pSummary" rows="2"></textarea></div>
+  </section>
+
+  <section>
+    <h2><span class="grow">Stages</span><button class="edit-only" id="addStage">+ Stage</button></h2>
+    <div class="stages" id="stages"></div>
+  </section>
+
+  <section>
+    <h2><span class="grow">Orders &amp; shipments</span><button class="edit-only" id="addOrder">+ Order</button></h2>
+    <div class="cards" id="orders"></div>
+  </section>
+
+  <section>
+    <h2><span class="grow">Parts checklist</span><button class="edit-only" id="addPart">+ Part</button></h2>
+    <div class="filters" id="pf"></div>
+    <table><thead><tr><th>Got</th><th>Supplier</th><th>Part</th><th class="hide-sm">Description</th><th>Qty</th><th class="hide-sm">Link</th><th class="edit-only"></th></tr></thead>
+    <tbody id="parts"></tbody></table>
+  </section>
+
+  <section>
+    <h2><span class="grow">Activity</span></h2>
+    <div class="edit-only" style="display:flex;gap:6px;margin-bottom:8px">
+      <input id="logIn" placeholder="Add a note (Enter)"><button id="logBtn">Add</button></div>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const ORDER_STATUS = ["To order","Ordered","Shipped","At post office","Arrived","Issue"];
+const STAGE_STATUS = ["Not started","In progress","Done","Blocked"];
+const J = s => "https://jaycar.com.au/p/" + s;
+
+const SEED = {
+  version: 0,
+  project: {
+    location: "Design done, JLC order placed",
+    deadline: "2027-01-18",
+    summary: "Boards at JLC (5x main, 5x panel, assembled). Buy off-JLC parts, print housings, write firmware while boards ship.",
+    stages: [
+      ["Schematics + PCB design","Done"],["Gerbers/BOM/CPL to JLC","Done"],["JLC fab + assembly","In progress"],
+      ["Off-JLC parts ordered","Not started"],["Housings printed (ASA/TPU)","Not started"],["Firmware: main 8-ch + CAN","Not started"],
+      ["Firmware: panel boxes","Not started"],["Harness crimped + looms","Not started"],["Bench test on valves","Not started"],
+      ["In-car fit + test","Not started"],["Handover to Scott","Not started"]
+    ].map(([name,status])=>({name,status,note:""}))
+  },
+  orders: [
+    {supplier:"JLCPCB",desc:"PCBA: 5x main + 5x panel",ref:"",status:"Ordered",carrier:"DHL",tracking:"",eta:"",location:"Shenzhen",cost:672.77,link:"https://jlcpcb.com/user-center/orders/"},
+    {supplier:"Jaycar",desc:"Displays, buttons, fuse holder, jumpers",ref:"",status:"To order",carrier:"Click & collect",tracking:"",eta:"",location:"",cost:null,link:"https://jaycar.com.au"},
+    {supplier:"Altronics",desc:"PG7 glands, XH housings + pins",ref:"",status:"To order",carrier:"",tracking:"",eta:"",location:"",cost:null,link:"https://www.altronics.com.au"},
+    {supplier:"RS Components AU",desc:"Micro-Fit plugs + crimps",ref:"",status:"To order",carrier:"",tracking:"",eta:"",location:"",cost:null,link:"https://au.rs-online.com"},
+    {supplier:"Core Electronics",desc:"4-core cable, jumper caps, M3 inserts",ref:"",status:"To order",carrier:"",tracking:"",eta:"",location:"",cost:null,link:"https://core-electronics.com.au"},
+    {supplier:"Bambu Lab AU",desc:"M4 inserts, ASA/TPU",ref:"",status:"To order",carrier:"",tracking:"",eta:"",location:"",cost:null,link:"https://au.store.bambulab.com"},
+    {supplier:"Digikey AU",desc:"20 AWG red/black wire",ref:"",status:"To order",carrier:"",tracking:"",eta:"",location:"",cost:null,link:"https://www.digikey.com.au"},
+    {supplier:"eBay",desc:"SN-28B ratchet crimper",ref:"",status:"To order",carrier:"AusPost",tracking:"",eta:"",location:"",cost:null,link:"https://www.ebay.com.au/sch/i.html?_nkw=SN-28B+ratchet+crimper"},
+    {supplier:"Bunnings",desc:"Screws, M6x45 bolts, M5 rivnuts",ref:"",status:"To order",carrier:"In store",tracking:"",eta:"",location:"",cost:null,link:"https://www.bunnings.com.au"}
+  ],
+  parts: [
+    ["Jaycar","XC3715","14-seg I2C display",3,J("XC3715")],
+    ["Jaycar","SP0656","IP67 dome pushbutton",7,J("SP0656")],
+    ["Jaycar","SZ2047","Waterproof blade fuse holder",1,J("SZ2047")],
+    ["Jaycar","SF2136","15A blade fuse",2,J("SF2136")],
+    ["Jaycar","WC6026","Socket-socket jumper leads",1,J("WC6026")],
+    ["Altronics","H4334","PG7 IP68 metal gland",4,"https://www.altronics.com.au/product/h4334-3-65mm-eg7-pg7-ip68-metal-cable-gland"],
+    ["Altronics","P5754","4-way 2.5mm crimp housing (XH)",6,"https://www.altronics.com.au/product/p5754-oupiin-4-way-25mm-crimp-housing"],
+    ["Altronics","P5750","2.5mm crimp pin",25,"https://www.altronics.com.au/product/p5750-oupiin-crimp-pin-25mm-suit-p-5752-p-5756-single"],
+    ["RS Components AU","43025-0800","Micro-Fit 8-way plug (pk5)",1,"https://au.rs-online.com/web/p/wire-housings-plugs/2332775"],
+    ["RS Components AU","43025-0600","Micro-Fit 6-way plug (pk5)",1,"https://au.rs-online.com/web/p/wire-housings-plugs/2332769"],
+    ["RS Components AU","43025-0400","Micro-Fit 4-way plug (pk5)",1,"https://au.rs-online.com/web/p/wire-housings-plugs/2332753"],
+    ["RS Components AU","43030-0007","Micro-Fit crimp 20-24AWG (bag 100)",1,"https://au.rs-online.com/web/p/crimp-contacts/2333009"],
+    ["Core Electronics","24AWG 4-core","Cable main to boxes (m)",6,"https://core-electronics.com.au/24awg-white-4-core-security-cable-1m.html"],
+    ["Core Electronics","ADA3525","Jumper shunts 10-pack",1,"https://core-electronics.com.au/jumper-shunt-with-handle-0-1-2-54mm-10-pack.html"],
+    ["Core Electronics","M3x4 insert","Heat-set inserts 50-pack",1,"https://core-electronics.com.au/brass-heat-set-inserts-for-plastic-m3-x-4mm-50-pack.html"],
+    ["Bambu Lab AU","AB016","M4x6x6 heat-set inserts",1,"https://au.store.bambulab.com/products/round-threaded-brass-heat-insert-nut"],
+    ["Bambu Lab AU","ASA / TPU","Filament",1,"https://au.store.bambulab.com/"],
+    ["Digikey AU","1007-20 red","20 AWG wire red 10ft",1,"https://www.digikey.com.au/en/products/detail/cnc-tech/1007-20-1-2000-004-1-TS/17799214"],
+    ["Digikey AU","1007-20 black","20 AWG wire black 10ft",1,"https://www.digikey.com.au/en/products/detail/cnc-tech/1007-20-1-2000-001-1-TS/17799243"],
+    ["eBay","SN-28B","Ratchet crimper",1,"https://www.ebay.com.au/sch/i.html?_nkw=SN-28B+ratchet+crimper"],
+    ["Bunnings","M3x16","Stainless screws",8,""],["Bunnings","M3x8","Stainless screws",4,""],
+    ["Bunnings","M3x25","Stainless screws",4,""],["Bunnings","M2.5x6","Self-tappers",4,""],
+    ["Bunnings","M4x10 CSK","Countersunk screws",8,""],["Bunnings","M6x45","Bolt + nut",2,""],
+    ["Bunnings","M5","Screws / rivnuts (car side)",4,""]
+  ].map(([supplier,part,desc,qty,link])=>({supplier,part,desc,qty,link,got:false})),
+  log: [{t:new Date().toISOString(),msg:"Tracker created. JLC order placed A$672.77."}]
+};
+
+let S, key = null, local = false, saveTimer = null, partFilter = "All";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const toast = m => { const t=$("toast"); t.textContent=m; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",2200); };
+const fmtT = iso => new Date(iso).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+const opts = (list, v) => list.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("");
+const slug = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-");
+const safeUrl = u => /^https?:\/\//i.test(u||"") ? u : "";
+
+function trackUrl(o){
+  const t = encodeURIComponent((o.tracking||"").trim()); if(!t) return "";
+  const c = (o.carrier||"").toLowerCase();
+  if(c.includes("dhl")) return "https://www.dhl.com/au-en/home/tracking.html?tracking-id="+t;
+  if(c.includes("fedex")) return "https://www.fedex.com/fedextrack/?trknbr="+t;
+  if(c.includes("ups")) return "https://www.ups.com/track?tracknum="+t;
+  if(c.includes("aus")||c.includes("post")) return "https://auspost.com.au/mypost/track/details/"+t;
+  if(c.includes("star")) return "https://startrack.com.au/track/details/"+t;
+  if(c.includes("couriers")) return "https://www.couriersplease.com.au/tools-track/no/"+t;
+  return "https://parcelsapp.com/en/tracking/"+t;
+}
+
+// ---------- load / save ----------
+async function load(){
+  try{
+    const r = await fetch("/api/state",{cache:"no-store"});
+    if(!r.ok) throw 0;
+    const d = await r.json();
+    S = d.empty ? structuredClone(SEED) : d;
+    $("sync").textContent = d.empty ? "new tracker (not saved yet)" : "updated " + fmtT(S.updatedAt);
+  }catch{
+    local = true;
+    try{ S = JSON.parse(localStorage.getItem("shox")) || structuredClone(SEED); }catch{ S = structuredClone(SEED); }
+    $("sync").textContent = "local mode (no server)";
+  }
+  try{ key = sessionStorage.getItem("shoxKey"); }catch{}
+  if(local || key) setEdit(true);
+  render();
+}
+
+function queueSave(){ clearTimeout(saveTimer); $("sync").textContent="saving…"; saveTimer=setTimeout(save,600); }
+async function save(){
+  if(local){ try{localStorage.setItem("shox",JSON.stringify(S));}catch{} $("sync").textContent="saved locally"; return; }
+  const r = await fetch("/api/state",{method:"PUT",headers:{"content-type":"application/json","x-edit-key":key},body:JSON.stringify(S)});
+  const d = await r.json().catch(()=>({}));
+  if(r.ok){ S.version=d.version; S.updatedAt=d.updatedAt; $("sync").textContent="saved " + fmtT(d.updatedAt); }
+  else if(r.status===409){ S=d.current; render(); toast("Someone else saved first. Reloaded their version."); $("sync").textContent="reloaded"; }
+  else if(r.status===401){ setEdit(false); toast("Edit key rejected"); }
+  else { $("sync").textContent="save failed"; toast("Save failed: "+(d.error||r.status)); }
+}
+function logIt(msg){ S.log.unshift({t:new Date().toISOString(),msg}); S.log=S.log.slice(0,300); }
+
+// ---------- edit lock ----------
+function setEdit(on){
+  document.body.classList.toggle("ro",!on);
+  $("lockBtn").textContent = on ? (local?"✏️ Local edit":"🔓 Lock") : "🔒 Unlock to edit";
+  document.querySelectorAll("input,select,textarea").forEach(e=>{ if(e.id!=="logIn") e.tabIndex = on?0:-1; });
+}
+$("lockBtn").onclick = async ()=>{
+  if(local) return;
+  if(key){ key=null; try{sessionStorage.removeItem("shoxKey");}catch{} setEdit(false); return; }
+  const k = prompt("Edit key:"); if(!k) return;
+  const r = await fetch("/api/state",{method:"POST",headers:{"x-edit-key":k}});
+  if(r.ok){ key=k; try{sessionStorage.setItem("shoxKey",k);}catch{} setEdit(true); toast("Unlocked"); }
+  else toast("Wrong key");
+};
+const canEdit = () => local || !!key;
+
+// ---------- render ----------
+function render(){
+  const p = S.project;
+  $("pLoc").value = p.location||""; $("pDeadline").value = p.deadline||""; $("pSummary").value = p.summary||"";
+  renderKPIs(); renderStages(); renderOrders(); renderParts(); renderLog();
+  setEdit(canEdit());
+}
+function renderKPIs(){
+  const p=S.project, now=new Date();
+  if(p.deadline){ const d=Math.ceil((new Date(p.deadline+"T09:00:00")-now)/864e5);
+    $("kDays").textContent=d; $("kDays").style.color = d<7?"var(--r)":d<14?"var(--y)":"var(--g)";
+    $("kDate").textContent=new Date(p.deadline).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short",year:"numeric"}); }
+  const sd=p.stages.filter(s=>s.status==="Done").length, st=p.stages.length||1;
+  $("kStages").textContent=`${sd}/${p.stages.length}`; $("kStageBar").style.width=(sd/st*100)+"%";
+  const oa=S.orders.filter(o=>o.status==="Arrived").length, ot=S.orders.length||1;
+  $("kOrders").textContent=`${oa}/${S.orders.length}`; $("kOrderBar").style.width=(oa/ot*100)+"%";
+  const pg=S.parts.filter(x=>x.got).length, pt=S.parts.length||1;
+  $("kParts").textContent=`${pg}/${S.parts.length}`; $("kPartBar").style.width=(pg/pt*100)+"%";
+  $("kSpend").textContent="$"+S.orders.reduce((a,o)=>a+(+o.cost||0),0).toFixed(2);
+}
+function renderStages(){
+  $("stages").innerHTML = S.project.stages.map((s,i)=>`
+    <div class="stage">
+      <span class="dot s-${slug(s.status)}"></span>
+      <input data-s="${i}" data-f="name" value="${esc(s.name)}">
+      <select data-s="${i}" data-f="status">${opts(STAGE_STATUS,s.status)}</select>
+      <div class="note" style="display:flex;gap:6px">
+        <input data-s="${i}" data-f="note" value="${esc(s.note)}" placeholder="${canEdit()?"note…":""}">
+        <button class="x edit-only" data-dels="${i}">✕</button></div>
+    </div>`).join("");
+}
+function renderOrders(){
+  $("orders").innerHTML = S.orders.map((o,i)=>{
+    const tu=trackUrl(o), lk=safeUrl(o.link);
+    return `<div class="card o-${slug(o.status)}">
+      <div class="top"><input data-o="${i}" data-f="supplier" value="${esc(o.supplier)}">
+        <select data-o="${i}" data-f="status" style="width:auto">${opts(ORDER_STATUS,o.status)}</select>
+        <button class="x edit-only" data-delo="${i}">✕</button></div>
+      <div class="row"><label>Items</label><input data-o="${i}" data-f="desc" value="${esc(o.desc)}"></div>
+      <div class="row"><label>Order #</label><input data-o="${i}" data-f="ref" value="${esc(o.ref)}"></div>
+      <div class="row"><label>Carrier</label><input data-o="${i}" data-f="carrier" value="${esc(o.carrier)}" placeholder="DHL / AusPost / StarTrack…"></div>
+      <div class="row"><label>Tracking</label><div style="display:flex;gap:6px;align-items:center">
+        <input data-o="${i}" data-f="tracking" value="${esc(o.tracking)}">${tu?`<a href="${tu}" target="_blank" rel="noopener">Track</a>`:""}</div></div>
+      <div class="row"><label>Now at</label><input data-o="${i}" data-f="location" value="${esc(o.location)}" placeholder="Sydney gateway, depot, home…"></div>
+      <div class="row"><label>ETA</label><input type="date" data-o="${i}" data-f="eta" value="${esc(o.eta)}"></div>
+      <div class="row"><label>Cost A$</label><input type="number" step="0.01" data-o="${i}" data-f="cost" value="${o.cost??""}"></div>
+      <div class="row"><label>Link</label><div style="display:flex;gap:6px;align-items:center">
+        <input class="edit-only" data-o="${i}" data-f="link" value="${esc(o.link)}">${lk?`<a href="${esc(lk)}" target="_blank" rel="noopener">Open</a>`:""}</div></div>
+    </div>`;}).join("");
+}
+function renderParts(){
+  const sup=["All","Still needed",...new Set(S.parts.map(p=>p.supplier))];
+  $("pf").innerHTML = sup.map(s=>`<button class="${s===partFilter?"on":""}" data-pf="${esc(s)}">${esc(s)}</button>`).join("");
+  $("parts").innerHTML = S.parts.map((p,i)=>{
+    if(partFilter==="Still needed" && p.got) return "";
+    if(!["All","Still needed"].includes(partFilter) && p.supplier!==partFilter) return "";
+    const lk=safeUrl(p.link);
+    return `<tr class="${p.got?"got":""}">
+      <td class="chk"><input type="checkbox" data-p="${i}" data-f="got" ${p.got?"checked":""}></td>
+      <td><input data-p="${i}" data-f="supplier" value="${esc(p.supplier)}"></td>
+      <td><input data-p="${i}" data-f="part" value="${esc(p.part)}"></td>
+      <td class="hide-sm"><input data-p="${i}" data-f="desc" value="${esc(p.desc)}"></td>
+      <td style="width:60px"><input type="number" data-p="${i}" data-f="qty" value="${esc(p.qty)}"></td>
+      <td class="hide-sm">${lk?`<a href="${esc(lk)}" target="_blank" rel="noopener">Open</a>`:""}
+        <input class="edit-only" data-p="${i}" data-f="link" value="${esc(p.link)}" placeholder="url"></td>
+      <td class="edit-only"><button class="x" data-delp="${i}">✕</button></td></tr>`;}).join("");
+}
+function renderLog(){
+  $("log").innerHTML = S.log.map(l=>`<div><time>${fmtT(l.t)}</time>${esc(l.msg)}</div>`).join("") || "<div>No activity yet</div>";
+}
+
+// ---------- events ----------
+document.addEventListener("change", e=>{
+  const el=e.target, d=el.dataset; if(!canEdit()) return;
+  const v = el.type==="checkbox" ? el.checked : el.type==="number" ? (el.value===""?null:+el.value) : el.value;
+  if(el.id==="pLoc"){ if(S.project.location!==v) logIt("Project location: "+v); S.project.location=v; }
+  else if(el.id==="pDeadline") S.project.deadline=v;
+  else if(el.id==="pSummary") S.project.summary=v;
+  else if(d.s!==undefined){ const s=S.project.stages[d.s]; if(d.f==="status"&&s.status!==v) logIt(`${s.name}: ${v}`); s[d.f]=v; }
+  else if(d.o!==undefined){ const o=S.orders[d.o];
+    if(d.f==="status"&&o.status!==v) logIt(`${o.supplier} order: ${v}`);
+    if(d.f==="location"&&v&&o.location!==v) logIt(`${o.supplier} now at ${v}`);
+    o[d.f]=v; }
+  else if(d.p!==undefined){ const p=S.parts[d.p]; if(d.f==="got") logIt(`${v?"Got":"Unticked"} ${p.part} (${p.supplier})`); p[d.f]=v; }
+  else return;
+  render(); queueSave();
+});
+document.addEventListener("click", e=>{
+  const d=e.target.dataset;
+  if(d.pf!==undefined){ partFilter=d.pf; renderParts(); setEdit(canEdit()); return; }
+  if(!canEdit()) return;
+  if(d.dels!==undefined && confirm("Delete stage?")){ S.project.stages.splice(d.dels,1); }
+  else if(d.delo!==undefined && confirm("Delete order?")){ S.orders.splice(d.delo,1); }
+  else if(d.delp!==undefined){ S.parts.splice(d.delp,1); }
+  else return;
+  render(); queueSave();
+});
+$("addStage").onclick=()=>{ S.project.stages.push({name:"New stage",status:"Not started",note:""}); render(); queueSave(); };
+$("addOrder").onclick=()=>{ S.orders.unshift({supplier:"Supplier",desc:"",ref:"",status:"To order",carrier:"",tracking:"",eta:"",location:"",cost:null,link:""}); render(); queueSave(); };
+$("addPart").onclick=()=>{ S.parts.push({supplier:"Supplier",part:"",desc:"",qty:1,link:"",got:false}); partFilter="All"; render(); queueSave(); };
+const addLog=()=>{ const v=$("logIn").value.trim(); if(!v||!canEdit()) return; logIt(v); $("logIn").value=""; renderLog(); queueSave(); };
+$("logBtn").onclick=addLog; $("logIn").onkeydown=e=>{ if(e.key==="Enter") addLog(); };
+
+// refresh read-only viewers every 60 s
+setInterval(async()=>{ if(local||canEdit()) return;
+  try{ const d=await (await fetch("/api/state",{cache:"no-store"})).json(); if(!d.empty&&d.version!==S.version){ S=d; render(); $("sync").textContent="updated "+fmtT(S.updatedAt);} }catch{} },60000);
+
+load();
+</script>
+</body>
+</html>
