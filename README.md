@@ -16,11 +16,12 @@ Single-page tracker for the SmartShox controller build: project stage, where the
 6. **Deployments → Retry deployment** so the binding + secret take effect.
 7. Open the site, tap **Unlock to edit**, enter the key. First edit saves the seeded data to KV.
 
-(If you deploy with the dashboard, delete or ignore `wrangler.toml` – the dashboard bindings win. If you use the CLI, put your KV id in it.)
+(`wrangler.toml.example` is only for CLI deploys: copy it to `wrangler.toml` and add your KV id. Leave it as .example for dashboard deploys – a wrangler.toml with a placeholder id would override the dashboard bindings and break the build.)
 
 ## CLI alternative
 
 ```bash
+cp wrangler.toml.example wrangler.toml
 npx wrangler kv namespace create SHOX        # paste id into wrangler.toml
 npx wrangler pages project create smar-shoks-list
 npx wrangler pages secret put EDIT_KEY --project-name smar-shoks-list
